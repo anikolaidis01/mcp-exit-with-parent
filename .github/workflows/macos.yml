@@ -12,8 +12,9 @@ permissions:
 
 jobs:
   test:
-    name: test (macos, node ${{ matrix.node }})
-    runs-on: macos-latest
+    name: test (macos intel, node ${{ matrix.node }})
+    # Intel pool: the arm64 (macos-latest) pool kept failing to pick jobs up for capacity reasons.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     strategy:
       fail-fast: false
