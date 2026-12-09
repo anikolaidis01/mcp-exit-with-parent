@@ -18,6 +18,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         node: [22, 24]
+        # macOS runners are scarce: Node 22 covers the platform, Node 24 runs on Linux and Windows.
+        exclude:
+          - os: macos-latest
+            node: 24
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
