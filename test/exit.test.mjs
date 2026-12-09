@@ -1,0 +1,113 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { isAlive, killTree } = require("../lib/process.cjs");
+const { watchClient } = require("../lib/watch.cjs");
+
+const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+const opts = (o) => `--opts=${Buffer.from(JSON.stringify(o)).toString("base64")}`;
+
+/** Every process a test starts, killed at the end whatever happens. */
+const started = new Set();
+after(() => {
+  for (const pid of started) killTree(pid);
+});
+
+async function waitFor(check, timeoutMs, label) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`timed out after ${timeoutMs}ms waiting for ${label}`);
+}
+
+/** Start the launcher ("client"), which starts the server; resolve once the needed lines arrived. */
+async function launch(mode, serverArgs, { waitForLine } = {}) {
+  const child = spawn(process.execPath, [fixture("launcher.cjs"), mode, ...serverArgs], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
+  started.add(child.pid);
+  let out = "";
+  child.stdout.on("data", (d) => (out += d));
+  let server = 0;
+  await waitFor(() => {
+    const m = /READY (\d+)/.exec(out);
+    if (m) {
+      server = Number(m[1]);
+      started.add(server);
+    }
+    return server && (!waitForLine || out.includes(waitForLine));
+  }, 30_000, `server ready${waitForLine ? ` and "${waitForLine}"` : ""}`);
+  const shell = Number(/SHELL (\d+)/.exec(out)?.[1] ?? 0);
+  if (shell) started.add(shell);
+  return { launcher: child, server, shell, output: () => out };
+}
+
+const killOnly = (pid) => {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {}
+};
+
+test("control: without the library the server outlives its client", async () => {
+  const { launcher, server } = await launch("direct", []);
+  killOnly(launcher.pid);
+  await waitFor(() => !isAlive(launcher.pid), 5000, "launcher to die");
+  await new Promise((r) => setTimeout(r, 3000));
+  assert.equal(isAlive(server), true, "control server should still be running (otherwise the other tests prove nothing)");
+  killTree(server);
+});
+
+test("exits when stdin closes", async () => {
+  const child = spawn(process.execPath, [fixture("server.cjs"), opts({ parent: false })], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
+  started.add(child.pid);
+  await new Promise((r) => child.stdout.once("data", r));
+  const t = Date.now();
+  child.stdin.end();
+  const code = await new Promise((r) => child.once("exit", r));
+  assert.equal(code, 0);
+  assert.ok(Date.now() - t < 5000, `took ${Date.now() - t}ms`);
+});
+
+test("exits when the direct parent is killed (stdin watching off)", async () => {
+  const { launcher, server } = await launch("direct", [opts({ stdin: false })]);
+  killOnly(launcher.pid);
+  await waitFor(() => !isAlive(server), 10_000, "server to exit");
+});
+
+test("exits when the client behind an npx wrapper is killed (stdin watching off)", async () => {
+  const { launcher, server, shell } = await launch("wrapped", [opts({ stdin: false })], { waitForLine: "watching chain" });
+  assert.ok(shell > 0);
+  killOnly(launcher.pid);
+  await waitFor(() => !isAlive(server), 10_000, "server to exit");
+});
+
+test("keeps running while the client is alive", async () => {
+  for (const mode of ["direct", "wrapped"]) {
+    const { launcher, server, output } = await launch(mode, [opts({})], { waitForLine: mode === "wrapped" ? "watching chain" : undefined });
+    await new Promise((r) => setTimeout(r, 2500));
+    assert.equal(isAlive(server), true, `${mode}: server exited while its client was alive\n${output()}`);
+    killTree(launcher.pid);
+    killTree(server);
+  }
+});
+
+test("calling it never keeps a process alive by itself", async () => {
+  const child = spawn(process.execPath, [fixture("only-library.cjs")], { stdio: ["pipe", "inherit", "inherit"], windowsHide: true });
+  started.add(child.pid);
+  const exited = await Promise.race([new Promise((r) => child.once("exit", () => r(true))), new Promise((r) => setTimeout(() => r(false), 8000))]);
+  assert.equal(exited, true, "process with only exitWithParent() and an open stdin pipe did not exit");
+});
+
+test("a failed process lookup falls back to the direct parent and does not trigger", async () => {
+  let triggered = false;
+  const logs = [];
+  const w = watchClient({ stdin: false, stdout: false, pollMs: 50, lookupDelayMs: 0, lookup: async () => null, onTrigger: () => (triggered = true), debug: (m) => logs.push(m) });
+  await waitFor(() => logs.some((l) => l.includes("lookup failed")), 2000, "lookup failure log");
+  await new Promise((r) => setTimeout(r, 300));
+  w.stop();
+  assert.equal(triggered, false);
+});
