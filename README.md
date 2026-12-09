@@ -40,7 +40,7 @@ only if the server notices. Common ways it goes wrong:
 - **A wrapper sits in between.** With `npx`, `uvx` or `cmd /c`, the client's signals and
   `taskkill` reach the wrapper, not always the server behind it.
 
-On Windows, clients written in Node.js (or Electron) are partly protected: Node puts each child
+On Windows, clients written in Node.js are partly protected: Node puts each child
 process in a job object that Windows kills when Node exits. A client in another language is
 protected only if it sets up such a job itself.
 
@@ -76,7 +76,7 @@ exitWithParent({
   onExit: async (reason) => {
     await browser?.close();
   },
-  graceMs: 3000, // default
+  graceMs: 1500, // default; the SDK client sends SIGTERM 2 s after closing stdin
   pollMs: 1000, // default
   stdin: true, // watch stdin end (default)
   stdout: true, // watch EPIPE on stdout (default)

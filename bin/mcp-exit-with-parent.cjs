@@ -25,7 +25,7 @@ Options:
 
 Example (Claude Desktop / Cursor / VS Code config):
   "command": "npx",
-  "args": ["-y", "mcp-exit-with-parent", "--", "uvx", "my-python-server"]`;
+  "args": ["-y", "github:anikolaidis01/mcp-exit-with-parent", "--", "uvx", "my-python-server"]`;
 
 function parseArgs(/** @type {string[]} */ argv) {
   let graceMs = 1000;

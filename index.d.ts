@@ -15,7 +15,7 @@ export interface ExitWithParentOptions {
   parent?: boolean;
   /** How often to check the parent, in ms. Default 1000. */
   pollMs?: number;
-  /** How long onExit may take before the process exits anyway, in ms. Default 3000. */
+  /** How long onExit may take before the process exits anyway, in ms. Default 1500, inside the 2 s the SDK client waits before SIGTERM. */
   graceMs?: number;
   /** Exit code to use. Default 0. */
   exitCode?: number;
