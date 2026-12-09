@@ -11,10 +11,12 @@ const stdio = /** @type {const} */ (["pipe", "pipe", "pipe"]);
 // no such job; `detached` starts the server outside it, as those clients would.
 const detached = process.platform === "win32";
 const child =
-  mode === "wrapped"
+  mode === "cli"
+    ? spawn(process.execPath, [path.join(__dirname, "..", "..", "bin", "mcp-exit-with-parent.cjs"), "--grace", "500", "--", process.execPath, path.join(__dirname, "echo-server.cjs")], { stdio, windowsHide: true, detached })
+    : mode === "wrapped"
     ? spawn(process.execPath, [path.join(__dirname, "npx-cli.js"), process.execPath, server, ...serverArgs], { stdio, windowsHide: true, detached })
     : spawn(process.execPath, [server, ...serverArgs], { stdio, windowsHide: true, detached });
-process.stdout.write(`LAUNCHER ${process.pid} SHELL ${mode === "wrapped" ? child.pid : 0}\n`);
+process.stdout.write(`LAUNCHER ${process.pid} SHELL ${mode === "direct" ? 0 : child.pid}\n`);
 child.stdout.pipe(process.stdout);
 child.stderr.pipe(process.stdout);
 setInterval(() => {}, 1000);
