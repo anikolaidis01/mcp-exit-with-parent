@@ -101,7 +101,8 @@ through. When its own stdin closes, its client dies, or it gets `SIGINT`, `SIGTE
 it does what the spec asks of the client: closes the server's stdin, waits `--grace`
 (default 1000 ms), sends `SIGTERM` to the server's process group (Windows: `taskkill /T /F`),
 and 500 ms later kills whatever is left, including processes the server started. A signal skips
-the wait. It exits with the server's exit code.
+the wait. It exits with the server's exit code, or 0 if it had to kill the server during a
+shutdown it was asked for.
 
 The defaults fit inside the 2 s the official SDK waits after closing stdin before it sends
 `SIGTERM`, so the wrapper is done before the client starts on it. A wrapper killed outright with
@@ -109,7 +110,8 @@ The defaults fit inside the 2 s the official SDK waits after closing stdin befor
 object still takes it down).
 
 Not on npm yet. `npx -y github:anikolaidis01/mcp-exit-with-parent -- ...` works, but checks
-GitHub every time the client starts the server. To skip that, install it once and use the
+GitHub every time the client starts the server (about 14 s the first time and 5–7 s after that,
+measured on Windows). To skip that, install it once and use the
 command directly:
 
 ```sh

@@ -58,7 +58,7 @@ test("stdin close stops a server that ignores it, grandchildren included, inside
   const { server, grandchild } = await ready(r);
   const t = Date.now();
   r.child.stdin.end();
-  await r.exited;
+  assert.equal(await r.exited, 0, "a requested shutdown is a clean exit");
   await waitFor(() => !isAlive(server) && !isAlive(grandchild), 5000, "server and grandchild to exit");
   assert.ok(Date.now() - t < 2000, `took ${Date.now() - t}ms; the SDK sends SIGTERM to the wrapper after 2000ms`);
 });

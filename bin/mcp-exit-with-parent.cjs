@@ -87,10 +87,12 @@ function main() {
   const TERM_WAIT_MS = 500;
   /** @type {"running" | "closing" | "terminating"} */
   let phase = "running";
+  let killedOnPurpose = false;
 
   function terminate(/** @type {string} */ why) {
     if (phase === "terminating" || pid === undefined) return;
     phase = "terminating";
+    killedOnPurpose = true;
     debug(`${why}: terminating the server`);
     if (posix) {
       killTree(pid, { group: true, signal: "SIGTERM" });
@@ -116,7 +118,8 @@ function main() {
   }
 
   child.on("exit", (code, signal) => {
-    const exitCode = code ?? (signal ? 1 : 0);
+    // A server we had to kill during a requested shutdown is a clean stop, not a failure.
+    const exitCode = killedOnPurpose ? 0 : (code ?? (signal ? 1 : 0));
     watcher.stop();
     debug(`server exited (${signal ?? code})`);
     // Anything the server left behind in its group goes too (Windows: the job object does this).
