@@ -149,8 +149,8 @@ the library and checks that it survives, so the other tests prove something. Oth
 that the server stays up while its client is alive, and that a script calling only
 `exitWithParent()` still exits by itself.
 
-CI runs the tests on Windows, macOS and Linux with Node.js 22 and 24, and a smoke test on
-Node.js 20.
+CI runs the tests on Windows and Linux with Node.js 22 and 24, on macOS with Node.js 22, and a
+smoke test on Node.js 20.
 
 ## License
 
