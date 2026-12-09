@@ -16,12 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runs in macos.yml (weekly and on demand): its runners are often unavailable,
+        # and a job that never starts would turn this badge red.
+        os: [ubuntu-latest, windows-latest]
         node: [22, 24]
-        # macOS runners are scarce: Node 22 covers the platform, Node 24 runs on Linux and Windows.
-        exclude:
-          - os: macos-latest
-            node: 24
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
