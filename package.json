@@ -1,0 +1,62 @@
+{
+  "name": "mcp-exit-with-parent",
+  "version": "0.1.0",
+  "description": "Make MCP servers exit when the app that started them goes away: stdin closed, parent gone, or a wrapper left behind. One line for Node servers, or a wrapper for servers in any language.",
+  "license": "MIT",
+  "author": "anikolaidis01",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anikolaidis01/mcp-exit-with-parent.git"
+  },
+  "homepage": "https://github.com/anikolaidis01/mcp-exit-with-parent#readme",
+  "bugs": {
+    "url": "https://github.com/anikolaidis01/mcp-exit-with-parent/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "orphan",
+    "process",
+    "zombie",
+    "parent",
+    "stdio",
+    "shutdown",
+    "windows",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./lib/index.cjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./lib/index.cjs"
+    }
+  },
+  "bin": {
+    "mcp-exit-with-parent": "./bin/mcp-exit-with-parent.cjs"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "index.mjs",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "cross-spawn": "^7.1.2"
+  },
+  "devDependencies": {
+    "@types/cross-spawn": "^6.0.6",
+    "@types/node": "^20.19.43",
+    "typescript": "^5.9.3"
+  }
+}
