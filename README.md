@@ -34,8 +34,9 @@ only if the server notices. Common ways it goes wrong:
 
 - **The client is killed** (crash, force-quit, `kill -9`). Nobody sends anything. On Linux and
   macOS nothing kills the children of a dead process.
-- **stdin closes but the server keeps running.** The official SDK's stdio transport stops reading
-  at end of input but does not exit; a browser, a database pool or a timer keeps the process alive.
+- **stdin closes but the server keeps running.** The official TypeScript SDK's stdio transport has
+  no handler for the end of input, so the process exits only if nothing else keeps it alive, and
+  a browser, a database pool or a timer usually does.
 - **A wrapper sits in between.** With `npx`, `uvx` or `cmd /c`, the client's signals and
   `taskkill` reach the wrapper, not always the server behind it.
 
@@ -62,7 +63,8 @@ It never reads from stdin (the server does), never keeps the process alive by it
 
 ## Library
 
-Works from ESM and CommonJS, Node.js 20 or later, no dependencies, no build step.
+Works from ESM and CommonJS, Node.js 20 or later, no build step. The library has no
+dependencies; the wrapper uses `cross-spawn` to start `.cmd` commands on Windows.
 
 ```js
 const { exitWithParent } = require("mcp-exit-with-parent");
@@ -109,11 +111,12 @@ or run the wrapper with `npx -y github:anikolaidis01/mcp-exit-with-parent -- ...
   parent is alive and stdin is open. That is a client bug; for cleaning those up, see
   [mcp-janitor](https://github.com/Rober1208/mcp-janitor).
 - **The first second or few.** The ancestor lookup runs once, 1 s after startup, and takes
-  about 0.1 s on Linux and macOS and 1–4 s on Windows (PowerShell). If the client dies behind a
-  wrapper before that, only the direct parent is watched; stdin closing usually still catches it.
+  well under a second on Linux and macOS (`ps`) and 2–3 s on Windows (PowerShell, measured on a
+  Windows 10 laptop). If the client dies behind a wrapper before that, only the direct parent is
+  watched; stdin closing usually still catches it.
 - **stdin closing, if the server never reads stdin.** Node only reports the end of a stream
-  that is being read. Every MCP stdio server reads stdin, so in practice this matters only
-  for the wrapper's own tests.
+  that is being read. Every MCP stdio server reads stdin, so in practice this matters only for
+  servers that stop reading early; the parent watch still covers them.
 - **PID reuse and zombies.** On Windows a dead parent's PID can be reused by a new process,
   and on Linux and macOS a dead ancestor can linger as a zombie; both look alive. That can
   delay an exit, never cause a wrong one.
