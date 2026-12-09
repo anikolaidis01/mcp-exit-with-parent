@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        timeout-minutes: 6
 
   node20:
     name: smoke (ubuntu, node 20)
