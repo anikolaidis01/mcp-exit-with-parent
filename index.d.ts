@@ -8,7 +8,10 @@ export interface ExitWithParentOptions {
   stdin?: boolean;
   /** Exit when writing to stdout fails with EPIPE. Default true. */
   stdout?: boolean;
-  /** Exit when the parent process, or the client behind a shell/npx wrapper, is gone. Default true. */
+  /**
+   * Exit when the parent process, or the client behind a shell/npx wrapper, is gone.
+   * Default: on when stdin is a pipe (started by an MCP client over stdio), off otherwise.
+   */
   parent?: boolean;
   /** How often to check the parent, in ms. Default 1000. */
   pollMs?: number;
@@ -49,4 +52,3 @@ export function watchClient(options: {
   debug?: (message: string) => void;
 }): Watcher;
 
-export default exitWithParent;

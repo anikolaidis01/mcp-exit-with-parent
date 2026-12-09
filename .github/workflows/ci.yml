@@ -42,5 +42,5 @@ jobs:
       - name: Library loads (CommonJS and ESM) and the CLI runs
         run: |
           node -e "const { exitWithParent } = require('mcp-exit-with-parent'); if (typeof exitWithParent !== 'function') process.exit(1)"
-          node --input-type=module -e "import exitWithParent from 'mcp-exit-with-parent'; if (typeof exitWithParent !== 'function') process.exit(1)"
+          node --input-type=module -e "import { exitWithParent } from 'mcp-exit-with-parent'; if (typeof exitWithParent !== 'function') process.exit(1)"
           echo hi | node bin/mcp-exit-with-parent.cjs -- node -e "process.stdin.pipe(process.stdout)" | grep -q hi

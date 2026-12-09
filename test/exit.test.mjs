@@ -85,6 +85,16 @@ test("exits when the client behind an npx wrapper is killed (stdin watching off)
   await waitFor(() => !isAlive(server), 10_000, "server to exit");
 });
 
+test("does not follow the parent when stdin is not a pipe (started by hand, nohup, HTTP)", async () => {
+  const { launcher, server, output } = await launch("no-stdin", [opts({})], { waitForLine: "not watching the parent" });
+  killOnly(launcher.pid);
+  await waitFor(() => !isAlive(launcher.pid), 5000, "launcher to die");
+  await new Promise((r) => setTimeout(r, 2000));
+  assert.equal(isAlive(server), true, `server exited although its stdin was not a pipe
+${output()}`);
+  killTree(server);
+});
+
 test("keeps running while the client is alive", async () => {
   for (const mode of ["direct", "wrapped"]) {
     const { launcher, server, output } = await launch(mode, [opts({})], { waitForLine: mode === "wrapped" ? "watching chain" : undefined });
@@ -105,7 +115,7 @@ test("calling it never keeps a process alive by itself", async () => {
 test("a failed process lookup falls back to the direct parent and does not trigger", async () => {
   let triggered = false;
   const logs = [];
-  const w = watchClient({ stdin: false, stdout: false, pollMs: 50, lookupDelayMs: 0, lookup: async () => null, onTrigger: () => (triggered = true), debug: (m) => logs.push(m) });
+  const w = watchClient({ stdin: false, stdout: false, parent: true, pollMs: 50, lookupDelayMs: 0, lookup: async () => null, onTrigger: () => (triggered = true), debug: (m) => logs.push(m) });
   await waitFor(() => logs.some((l) => l.includes("lookup failed")), 2000, "lookup failure log");
   await new Promise((r) => setTimeout(r, 300));
   w.stop();

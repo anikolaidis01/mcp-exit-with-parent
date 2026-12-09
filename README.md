@@ -14,7 +14,7 @@ wrapper in front of a server written in any language.
 ```js
 import { exitWithParent } from "mcp-exit-with-parent";
 
-exitWithParent(); // at startup, before or after connecting the transport
+exitWithParent(); // at startup, when serving over stdio
 ```
 
 ```jsonc
@@ -41,8 +41,8 @@ only if the server notices. Common ways it goes wrong:
   `taskkill` reach the wrapper, not always the server behind it.
 
 On Windows, clients written in Node.js (or Electron) are partly protected: Node puts each child
-process in a job object that Windows kills when Node exits. Clients written in Rust, Go, Python
-or .NET get no such protection.
+process in a job object that Windows kills when Node exits. A client in another language is
+protected only if it sets up such a job itself.
 
 ## What it watches
 
@@ -50,13 +50,15 @@ or .NET get no such protection.
 | --- | --- | --- |
 | stdin closed | `end`/`close` on `process.stdin`, only if stdin is a pipe | immediately |
 | stdout broken | `EPIPE` when writing a response | immediately |
-| parent gone | polls the parent process | up to `pollMs` (1 s) |
+| parent gone (stdin a pipe) | polls the parent process | up to `pollMs` (1 s) |
 | client behind a wrapper gone | looks up the ancestors once at startup; if the parent is `npx`, `uvx`, `sh`, `cmd` and the like, it also watches the program above them | up to `pollMs` |
 
 It never reads from stdin (the server does), never keeps the process alive by itself
 (all timers and helper processes are `unref`'d), and when in doubt it stays up:
 
-- stdin that is a terminal, a file or `/dev/null` is ignored (you started the server by hand);
+- if stdin is not a pipe (a terminal, a file, `/dev/null`), the server was not started over
+  stdio by a client, so neither stdin nor the parent is watched; it may be meant to outlive the
+  shell that started it (`nohup`, an HTTP server). Pass `parent: true` to watch the parent anyway;
 - a parent PID of 0 or 1 at startup means there is no parent to watch;
 - a failed or slow process lookup falls back to watching the direct parent;
 - a permission error when checking a process counts as "alive".
@@ -78,7 +80,7 @@ exitWithParent({
   pollMs: 1000, // default
   stdin: true, // watch stdin end (default)
   stdout: true, // watch EPIPE on stdout (default)
-  parent: true, // watch the parent chain (default)
+  parent: undefined, // watch the parent chain; default: only when stdin is a pipe
   exitCode: 0, // default
   debug: false, // or a function; also on with MCP_EXIT_WITH_PARENT_DEBUG=1
 });
@@ -97,12 +99,28 @@ mcp-exit-with-parent [--grace <ms>] [--debug] -- <command> [args...]
 The wrapper starts the server with its stdin proxied, and stdout and stderr passed straight
 through. When its own stdin closes, its client dies, or it gets `SIGINT`, `SIGTERM` or `SIGHUP`,
 it does what the spec asks of the client: closes the server's stdin, waits `--grace`
-(default 2000 ms), sends `SIGTERM` to the server's process group (Windows: `taskkill /T /F`),
-waits again, and kills whatever is left, including processes the server started. It exits
-with the server's exit code.
+(default 1000 ms), sends `SIGTERM` to the server's process group (Windows: `taskkill /T /F`),
+and 500 ms later kills whatever is left, including processes the server started. A signal skips
+the wait. It exits with the server's exit code.
 
-Not on npm yet: install from GitHub with `npm install github:anikolaidis01/mcp-exit-with-parent`,
-or run the wrapper with `npx -y github:anikolaidis01/mcp-exit-with-parent -- ...`.
+The defaults fit inside the 2 s the official SDK waits after closing stdin before it sends
+`SIGTERM`, so the wrapper is done before the client starts on it. A wrapper killed outright with
+`SIGKILL` cannot clean up: on Linux and macOS its server then keeps running (on Windows the job
+object still takes it down).
+
+Not on npm yet. `npx -y github:anikolaidis01/mcp-exit-with-parent -- ...` works, but checks
+GitHub every time the client starts the server. To skip that, install it once and use the
+command directly:
+
+```sh
+npm install -g github:anikolaidis01/mcp-exit-with-parent
+```
+
+```jsonc
+{ "command": "mcp-exit-with-parent", "args": ["--", "uvx", "my-python-server"] }
+```
+
+For the library: `npm install github:anikolaidis01/mcp-exit-with-parent`.
 
 ## What it cannot do
 

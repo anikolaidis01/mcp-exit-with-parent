@@ -5,10 +5,10 @@ const { spawn } = require("node:child_process");
 const path = require("node:path");
 const [mode, ...serverArgs] = process.argv.slice(2);
 const server = path.join(__dirname, "server.cjs");
-const stdio = /** @type {const} */ (["pipe", "pipe", "pipe"]);
+const stdio = /** @type {const} */ ([mode === "no-stdin" ? "ignore" : "pipe", "pipe", "pipe"]);
 // On Windows, Node puts every child it starts into a job object that is killed when Node dies,
-// so a Node client never leaves orphans there. Clients written in Rust, Python, Go or .NET have
-// no such job; `detached` starts the server outside it, as those clients would.
+// so a Node client never leaves orphans there. A client in another language has no such job
+// unless it creates one; `detached` starts the server outside it, as such a client would.
 const detached = process.platform === "win32";
 const child =
   mode === "cli"

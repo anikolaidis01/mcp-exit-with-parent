@@ -17,8 +17,8 @@ Runs an MCP stdio server and stops it, with everything it started, once the
 client that launched it is gone: stdin closed, client process exited, or a signal.
 
 Options:
-  --grace <ms>   time the server gets to exit after its stdin closes, and again
-                 after SIGTERM, before it is killed (default 2000)
+  --grace <ms>   time the server gets to exit after its stdin closes before it
+                 is sent SIGTERM (default 1000); 500 ms after that it is killed
   --debug        log decisions to stderr
   -h, --help     show this help
   -v, --version  show the version
@@ -28,7 +28,7 @@ Example (Claude Desktop / Cursor / VS Code config):
   "args": ["-y", "mcp-exit-with-parent", "--", "uvx", "my-python-server"]`;
 
 function parseArgs(/** @type {string[]} */ argv) {
-  let graceMs = 2000;
+  let graceMs = 1000;
   let debug = Boolean(process.env.MCP_EXIT_WITH_PARENT_DEBUG);
   let i = 0;
   for (; i < argv.length; i++) {
@@ -73,8 +73,6 @@ function main() {
   // Node's kill-on-close job object, so it also dies if this wrapper is killed outright.
   const child = spawn(command[0], command.slice(1), { stdio: ["pipe", "inherit", "inherit"], detached: posix, windowsHide: true });
   const pid = child.pid;
-  /** @type {number | null} */
-  let exitCode = null;
 
   child.on("error", (err) => {
     process.stderr.write(`mcp-exit-with-parent: could not start ${command[0]}: ${err.message}\n`);
@@ -83,35 +81,42 @@ function main() {
   child.stdin?.on("error", () => {}); // EPIPE once the server is gone
   process.stdin.pipe(/** @type {NodeJS.WritableStream} */ (child.stdin));
 
-  let stopping = false;
-  /** @param {string} why */
-  function stop(why) {
-    if (stopping || pid === undefined) return;
-    stopping = true;
+  // Clients give up quickly: the official SDK closes stdin, waits 2 s, then sends SIGTERM to this
+  // wrapper and SIGKILL 2 s later. The whole sequence below fits inside the first wait by default,
+  // and a signal skips straight to terminating the server.
+  const TERM_WAIT_MS = 500;
+  /** @type {"running" | "closing" | "terminating"} */
+  let phase = "running";
+
+  function terminate(/** @type {string} */ why) {
+    if (phase === "terminating" || pid === undefined) return;
+    phase = "terminating";
+    debug(`${why}: terminating the server`);
+    if (posix) {
+      killTree(pid, { group: true, signal: "SIGTERM" });
+      setTimeout(() => killTree(pid, { group: true }), TERM_WAIT_MS).unref();
+    } else {
+      killTree(pid); // taskkill /T /F: Windows has no SIGTERM for console programs
+    }
+  }
+
+  function close(/** @type {string} */ why) {
+    if (phase !== "running" || pid === undefined) return;
+    phase = "closing";
     debug(`${why}: closing the server's stdin`);
     process.stdin.unpipe();
     child.stdin?.end();
-    setTimeout(() => {
-      if (exitCode !== null && !posix) return;
-      if (posix) {
-        debug("sending SIGTERM");
-        killTree(pid, { group: true, signal: "SIGTERM" });
-        setTimeout(() => killTree(pid, { group: true }), graceMs).unref();
-      } else {
-        debug("killing the process tree");
-        killTree(pid);
-      }
-    }, graceMs).unref();
+    setTimeout(() => terminate(`still running after ${graceMs} ms`), graceMs).unref();
   }
 
-  process.stdin.on("end", () => stop("stdin closed"));
-  const watcher = watchClient({ stdin: false, stdout: false, onTrigger: (r) => stop(`client gone (${r.type})`), debug });
+  process.stdin.on("end", () => close("stdin closed"));
+  const watcher = watchClient({ stdin: false, stdout: false, parent: true, onTrigger: (r) => close(`client gone (${r.type})`), debug });
   for (const sig of /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"])) {
-    process.on(sig, () => stop(`received ${sig}`));
+    process.on(sig, () => terminate(`received ${sig}`));
   }
 
   child.on("exit", (code, signal) => {
-    exitCode = code ?? (signal ? 1 : 0);
+    const exitCode = code ?? (signal ? 1 : 0);
     watcher.stop();
     debug(`server exited (${signal ?? code})`);
     // Anything the server left behind in its group goes too (Windows: the job object does this).

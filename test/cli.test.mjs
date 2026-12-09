@@ -53,14 +53,36 @@ test("passes the protocol through both ways", async () => {
   await r.exited;
 });
 
-test("stdin close stops a server that ignores it, grandchildren included", async () => {
-  const r = run(["--grace", "300", "--", process.execPath, echo]);
+test("stdin close stops a server that ignores it, grandchildren included, inside the SDK's 2 s wait", async () => {
+  const r = run(["--", process.execPath, echo]);
   const { server, grandchild } = await ready(r);
   const t = Date.now();
   r.child.stdin.end();
   await r.exited;
   await waitFor(() => !isAlive(server) && !isAlive(grandchild), 5000, "server and grandchild to exit");
-  assert.ok(Date.now() - t < 6000);
+  assert.ok(Date.now() - t < 2000, `took ${Date.now() - t}ms; the SDK sends SIGTERM to the wrapper after 2000ms`);
+});
+
+const posixOnly = { skip: process.platform === "win32" ? "signals are POSIX-only" : false };
+
+test("a server that ignores stdin end and SIGTERM is killed inside 2 s", posixOnly, async () => {
+  const r = run(["--", process.execPath, path("./fixtures/stubborn-server.cjs")]);
+  const { server } = await ready(r);
+  const t = Date.now();
+  r.child.stdin.end();
+  await r.exited;
+  await waitFor(() => !isAlive(server), 3000, "server to die");
+  assert.ok(Date.now() - t < 2000, `took ${Date.now() - t}ms`);
+});
+
+test("SIGTERM to the wrapper terminates the server at once", posixOnly, async () => {
+  const r = run(["--grace", "10000", "--", process.execPath, path("./fixtures/stubborn-server.cjs")]);
+  const { server } = await ready(r);
+  const t = Date.now();
+  r.child.kill("SIGTERM");
+  await r.exited;
+  await waitFor(() => !isAlive(server), 3000, "server to die");
+  assert.ok(Date.now() - t < 1500, `took ${Date.now() - t}ms`);
 });
 
 test("stops the server when the client process dies", async () => {
