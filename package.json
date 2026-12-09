@@ -48,7 +48,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test --test-concurrency=4 test/",
+    "test": "node --test",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
