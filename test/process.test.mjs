@@ -54,6 +54,16 @@ test("parses ps and PowerShell output", () => {
   assert.deepEqual(parseWindows('{"ProcessId":4,"ParentProcessId":0,"Name":"System","CommandLine":null}'), [{ pid: 4, ppid: 0, name: "System", commandLine: "" }]);
 });
 
+test("never treats 0, 1 or negative numbers as a process to check or kill", () => {
+  const { killTree } = require("../lib/process.cjs");
+  for (const pid of [0, -1, -process.pid, 1, NaN, 1.5]) {
+    if (pid !== 1) assert.equal(isAlive(pid), false, String(pid));
+    killTree(pid); // must be a no-op: kill(0) would signal this test's own process group
+    killTree(pid, { group: true });
+  }
+  assert.equal(isAlive(process.pid), true);
+});
+
 test("isAlive", () => {
   assert.equal(isAlive(process.pid), true);
   assert.equal(isAlive(2 ** 22 + 12345), false);

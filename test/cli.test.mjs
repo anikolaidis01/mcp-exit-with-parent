@@ -40,7 +40,8 @@ async function ready(r) {
   let m;
   await waitFor(() => (m = /READY (\d+) (\d+)/.exec(r.out())), 15_000, "echo server ready");
   const [server, grandchild] = [Number(m[1]), Number(m[2])];
-  started.add(server).add(grandchild);
+  started.add(server);
+  if (grandchild > 0) started.add(grandchild);
   return { server, grandchild };
 }
 
