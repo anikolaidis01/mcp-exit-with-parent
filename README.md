@@ -150,7 +150,7 @@ that the server stays up while its client is alive, and that a script calling on
 `exitWithParent()` still exits by itself.
 
 CI runs the tests on Windows and Linux with Node.js 22 and 24 on every push, plus a smoke test
-on Node.js 20. macOS (Node.js 22 and 24) runs weekly and on demand in a
+on Node.js 20. macOS (Node.js 22 and 24) runs weekly and on demand on Intel Macs in a
 [separate workflow](.github/workflows/macos.yml), because GitHub's macOS runners are often
 unavailable.
 
