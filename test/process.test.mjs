@@ -76,3 +76,9 @@ test("listProcesses finds this process and its parent", async () => {
   assert.ok(me, "own pid missing");
   assert.equal(me.ppid, process.ppid);
 });
+
+test("a process lookup with a tiny timeout settles promptly", async () => {
+  const started = Date.now();
+  await listProcesses({ timeoutMs: 1 });
+  assert.ok(Date.now() - started < 5000, "settles promptly");
+});

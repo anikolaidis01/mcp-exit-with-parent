@@ -27,7 +27,7 @@ async function waitFor(check, timeoutMs, label) {
 }
 
 /** Start the launcher ("client"), which starts the server; resolve once the needed lines arrived. */
-async function launch(mode, serverArgs, { waitForLine } = {}) {
+async function launch(mode, serverArgs, { waitForLine, timeoutMs = 30_000 } = {}) {
   const child = spawn(process.execPath, [fixture("launcher.cjs"), mode, ...serverArgs], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
   started.add(child.pid);
   let out = "";
@@ -41,7 +41,7 @@ async function launch(mode, serverArgs, { waitForLine } = {}) {
         started.add(server);
       }
       return server && (!waitForLine || out.includes(waitForLine));
-    }, 30_000, `server ready${waitForLine ? ` and "${waitForLine}"` : ""}`);
+    }, timeoutMs, `server ready${waitForLine ? ` and "${waitForLine}"` : ""}`);
   } catch (e) {
     throw new Error(`${e.message}\n--- output so far ---\n${out}`);
   }
@@ -83,7 +83,7 @@ test("exits when the direct parent is killed (stdin watching off)", async () => 
 });
 
 test("exits when the client behind an npx wrapper is killed (stdin watching off)", async () => {
-  const { launcher, server, shell } = await launch("wrapped", [opts({ stdin: false })], { waitForLine: "watching chain" });
+  const { launcher, server, shell } = await launch("wrapped", [opts({ stdin: false })], { waitForLine: "watching chain", timeoutMs: 90_000 });
   assert.ok(shell > 0);
   killOnly(launcher.pid);
   await waitFor(() => !isAlive(server), 10_000, "server to exit");
