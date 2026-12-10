@@ -78,7 +78,10 @@ test("listProcesses finds this process and its parent", async () => {
 });
 
 test("a process lookup with a tiny timeout settles promptly", async () => {
+  // The helper and the guard timer are unref'd (they never keep a server alive), so hold the
+  // event loop open here as a server's own stdin would.
+  const keepAlive = setInterval(() => {}, 1000);
   const started = Date.now();
-  await listProcesses({ timeoutMs: 1 });
+  await listProcesses({ timeoutMs: 1 }).finally(() => clearInterval(keepAlive));
   assert.ok(Date.now() - started < 5000, "settles promptly");
 });
