@@ -33,14 +33,18 @@ async function launch(mode, serverArgs, { waitForLine } = {}) {
   let out = "";
   child.stdout.on("data", (d) => (out += d));
   let server = 0;
-  await waitFor(() => {
-    const m = /READY (\d+)/.exec(out);
-    if (m) {
-      server = Number(m[1]);
-      started.add(server);
-    }
-    return server && (!waitForLine || out.includes(waitForLine));
-  }, 30_000, `server ready${waitForLine ? ` and "${waitForLine}"` : ""}`);
+  try {
+    await waitFor(() => {
+      const m = /READY (\d+)/.exec(out);
+      if (m) {
+        server = Number(m[1]);
+        started.add(server);
+      }
+      return server && (!waitForLine || out.includes(waitForLine));
+    }, 30_000, `server ready${waitForLine ? ` and "${waitForLine}"` : ""}`);
+  } catch (e) {
+    throw new Error(`${e.message}\n--- output so far ---\n${out}`);
+  }
   const shell = Number(/SHELL (\d+)/.exec(out)?.[1] ?? 0);
   if (shell) started.add(shell);
   return { launcher: child, server, shell, output: () => out };
