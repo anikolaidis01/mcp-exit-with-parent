@@ -115,9 +115,31 @@ test("calling it never keeps a process alive by itself", async () => {
 test("a failed process lookup falls back to the direct parent and does not trigger", async () => {
   let triggered = false;
   const logs = [];
-  const w = watchClient({ stdin: false, stdout: false, parent: true, pollMs: 50, lookupDelayMs: 0, lookup: async () => null, onTrigger: () => (triggered = true), debug: (m) => logs.push(m) });
-  await waitFor(() => logs.some((l) => l.includes("lookup failed")), 2000, "lookup failure log");
+  let calls = 0;
+  const w = watchClient({ stdin: false, stdout: false, parent: true, pollMs: 50, lookupDelayMs: 0, lookupRetryMs: 20, lookup: async () => (calls++, null), onTrigger: () => (triggered = true), debug: (m) => logs.push(m) });
+  await waitFor(() => logs.some((l) => l.includes("watching the direct parent only")), 2000, "lookup failure log");
+  assert.equal(calls, 3, "tries three times before giving up");
   await new Promise((r) => setTimeout(r, 300));
   w.stop();
   assert.equal(triggered, false);
+});
+
+test("a lookup that fails once is retried and the chain is still found", async () => {
+  const logs = [];
+  let calls = 0;
+  const table = [{ pid: process.ppid, ppid: 0, name: "node", commandLine: "node" }];
+  const w = watchClient({ stdin: false, stdout: false, parent: true, pollMs: 50, lookupDelayMs: 0, lookupRetryMs: 20, lookup: async () => (++calls === 1 ? null : table), onTrigger: () => {}, debug: (m) => logs.push(m) });
+  await waitFor(() => logs.some((l) => l.includes("watching chain")), 2000, "chain after a retry");
+  w.stop();
+  assert.equal(calls, 2);
+  assert.ok(logs.some((l) => l.includes("attempt 1 of 3")));
+});
+
+test("stopping during the retry wait cancels further lookups", async () => {
+  let calls = 0;
+  const w = watchClient({ stdin: false, stdout: false, parent: true, pollMs: 50, lookupDelayMs: 0, lookupRetryMs: 200, lookup: async () => (calls++, null), onTrigger: () => {} });
+  await waitFor(() => calls === 1, 2000, "first lookup");
+  w.stop();
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(calls, 1);
 });

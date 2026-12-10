@@ -60,7 +60,8 @@ It never reads from stdin (the server does), never keeps the process alive by it
   stdio by a client, so neither stdin nor the parent is watched; it may be meant to outlive the
   shell that started it (`nohup`, an HTTP server). Pass `parent: true` to watch the parent anyway;
 - a parent PID of 0 or 1 at startup means there is no parent to watch;
-- a failed or slow process lookup falls back to watching the direct parent;
+- a failed or slow process lookup is tried up to 3 times, 2 s apart, then falls back to
+  watching the direct parent;
 - a permission error when checking a process counts as "alive".
 
 ## Library
@@ -130,10 +131,11 @@ For the library: `npm install github:anikolaidis01/mcp-exit-with-parent`.
   server (one set per conversation, kept until the app quits), nothing here fires: the
   parent is alive and stdin is open. That is a client bug; for cleaning those up, see
   [mcp-janitor](https://github.com/Rober1208/mcp-janitor).
-- **The first second or few.** The ancestor lookup runs once, 1 s after startup, and takes
+- **The first second or few.** The ancestor lookup starts 1 s after startup and takes
   well under a second on Linux and macOS (`ps`) and 2–3 s on Windows (PowerShell, measured on a
-  Windows 10 laptop). If the client dies behind a wrapper before that, only the direct parent is
-  watched; stdin closing usually still catches it.
+  Windows 10 laptop). On a busy machine PowerShell can take much longer to start, so a failed
+  lookup is retried twice. If the client dies behind a wrapper before the lookup succeeds, only
+  the direct parent is watched; stdin closing usually still catches it.
 - **stdin closing, if the server never reads stdin.** Node only reports the end of a stream
   that is being read. Every MCP stdio server reads stdin, so in practice this matters only for
   servers that stop reading early; the parent watch still covers them.

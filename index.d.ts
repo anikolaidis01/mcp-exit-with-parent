@@ -48,6 +48,10 @@ export function watchClient(options: {
   parent?: boolean;
   pollMs?: number;
   lookupDelayMs?: number;
+  /** How many times to try the process lookup before watching only the direct parent. Default 3. */
+  lookupAttempts?: number;
+  /** Wait between lookup attempts, in ms. Default 2000. */
+  lookupRetryMs?: number;
   lookup?: () => Promise<ProcessEntry[] | null>;
   debug?: (message: string) => void;
 }): Watcher;
